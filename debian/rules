@@ -1,0 +1,23 @@
+#!/usr/bin/make -f
+
+export DH_VERBOSE = 1
+export CARGO_HOME = $(CURDIR)/debian/cargo-home
+export CARGO_NET_OFFLINE = true
+export RUSTC = /usr/bin/rustc-1.97
+export CARGO_TARGET_DIR = $(CURDIR)/target/debian-build
+
+%:
+	dh $@ --buildsystem=none
+
+override_dh_auto_build:
+	cargo-1.97 --config 'source.crates-io.replace-with="vendored-sources"' --config 'source.vendored-sources.directory="vendor"' build --locked --offline --release
+
+override_dh_auto_install:
+	install -D -m 0755 target/debian-build/release/modemdeck debian/modemdeck/usr/bin/modemdeck
+	install -D -m 0644 data/net.milmit.ModemDeck.desktop debian/modemdeck/usr/share/applications/net.milmit.ModemDeck.desktop
+	install -D -m 0644 assets/icons/net.milmit.ModemDeck.svg debian/modemdeck/usr/share/icons/hicolor/scalable/apps/net.milmit.ModemDeck.svg
+	install -D -m 0644 data/net.milmit.ModemDeck.metainfo.xml debian/modemdeck/usr/share/metainfo/net.milmit.ModemDeck.metainfo.xml
+	install -D -m 0644 data/net.milmit.ModemDeck-monitor.service debian/modemdeck/usr/lib/systemd/user/net.milmit.ModemDeck-monitor.service
+	mkdir -p debian/modemdeck/usr/share/gnome-shell/extensions
+	cp -a gnome-extension/modemdeck@milmit.net debian/modemdeck/usr/share/gnome-shell/extensions/
+	find vendor -type f \( -iname 'license*' -o -iname 'copying*' -o -iname 'notice*' \) -exec sh -c 'for f do rel=$${f#vendor/}; install -D -m 0644 "$$f" "debian/modemdeck/usr/share/doc/modemdeck/cargo-licenses/$$rel"; done' sh {} +

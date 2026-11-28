@@ -1,6 +1,9 @@
+
+
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
+import GObject from 'gi://GObject';
 import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
@@ -9,6 +12,10 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 class ModemDeckIndicator extends PanelMenu.Button {
+    static {
+        GObject.registerClass(this);
+    }
+
     constructor() {
         super(0.0, 'ModemDeck');
 
@@ -42,18 +49,15 @@ class ModemDeckIndicator extends PanelMenu.Button {
         this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
         this._brandItem = this.menu.addAction('MilMit • milmit.net', () => {});
         this._brandItem.setSensitive(false);
-        this._applyLocale();
-
         const runtime = GLib.getenv('XDG_RUNTIME_DIR') ?? GLib.build_filenamev([GLib.get_tmp_dir(), 'modemdeck-runtime']);
         this._file = Gio.File.new_for_path(GLib.build_filenamev([runtime, 'modemdeck-status.json']));
+        this._cancellable = new Gio.Cancellable();
+        this._monitorChangedId = 0;
+        this._loadGeneration = 0;
+        this._applyLocale();
         try {
             this._monitor = this._file.monitor_file(Gio.FileMonitorFlags.NONE, null);
-            this._monitor.connect('changed', () => {
-                GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
-                    this._reload();
-                    return GLib.SOURCE_REMOVE;
-                });
-            });
+            this._monitorChangedId = this._monitor.connect('changed', () => this._reload());
         } catch (error) {
             logError(error, 'ModemDeck: could not monitor runtime status file');
         }
@@ -61,68 +65,85 @@ class ModemDeckIndicator extends PanelMenu.Button {
     }
 
     _applyLocale() {
-        try {
-            const cfgPath = GLib.build_filenamev([GLib.get_user_config_dir(), 'modemdeck', 'settings.json']);
-            const cfgFile = Gio.File.new_for_path(cfgPath);
-            if (!cfgFile.query_exists(null)) return;
-            const [ok, bytes] = cfgFile.load_contents(null);
-            if (!ok) return;
-            const settings = JSON.parse(new TextDecoder().decode(bytes));
-            const lang = (settings.language || 'en').toLowerCase();
-            const map = {
-                fa: { open: 'باز کردن ModemDeck', conn: 'اتصال اینترنت همراه', disc: 'قطع اینترنت همراه', diag: 'خروجی عیب‌یابی', ref: 'بروزرسانی وضعیت' },
-                ar: { open: 'فتح ModemDeck', conn: 'توصيل الإنترنت الخلوي', disc: 'فصل الإنترنت الخلوي', diag: 'تصدير التشخيص', ref: 'تحديث الحالة' },
-                tr: { open: "ModemDeck'i Aç", conn: 'Mobil Genişbandı Bağla', disc: 'Bağlantıyı Kes', diag: 'Tanılama Dışa Aktar', ref: 'Durumu Yenile' },
-                de: { open: 'ModemDeck öffnen', conn: 'Mobilfunk verbinden', disc: 'Mobilfunk trennen', diag: 'Diagnose exportieren', ref: 'Status aktualisieren' },
-                fr: { open: 'Ouvrir ModemDeck', conn: 'Connecter haut débit mobile', disc: 'Déconnecter', diag: 'Exporter diagnostic', ref: 'Actualiser' },
-                es: { open: 'Abrir ModemDeck', conn: 'Conectar banda ancha móvil', disc: 'Desconectar', diag: 'Exportar diagnóstico', ref: 'Actualizar estado' },
-                ru: { open: 'Открыть ModemDeck', conn: 'Подключить мобильную сеть', disc: 'Отключить сеть', diag: 'Экспорт диагностики', ref: 'Обновить статус' },
-            };
-            const tr = map[lang];
-            if (!tr) return;
-            const items = this.menu._getMenuItems();
-            for (const it of items) {
-                if (!it.label) continue;
-                const txt = it.label.text;
-                if (txt === 'Open ModemDeck') it.label.text = tr.open;
-                else if (txt === 'Connect Mobile Broadband') it.label.text = tr.conn;
-                else if (txt === 'Disconnect Mobile Broadband') it.label.text = tr.disc;
-                else if (txt === 'Export Diagnostics') it.label.text = tr.diag;
-                else if (txt === 'Refresh status') it.label.text = tr.ref;
+        const cfgPath = GLib.build_filenamev([GLib.get_user_config_dir(), 'modemdeck', 'settings.json']);
+        const cfgFile = Gio.File.new_for_path(cfgPath);
+        cfgFile.load_contents_async(this._cancellable, (file, result) => {
+            if (this._cancellable.is_cancelled())
+                return;
+            try {
+                const [ok, bytes] = file.load_contents_finish(result);
+                if (!ok)
+                    return;
+                const settings = JSON.parse(new TextDecoder().decode(bytes));
+                const lang = (settings.language || 'en').toLowerCase();
+                const map = {
+                    fa: { open: 'باز کردن ModemDeck', conn: 'اتصال اینترنت همراه', disc: 'قطع اینترنت همراه', diag: 'خروجی عیب‌یابی', ref: 'بروزرسانی وضعیت' },
+                    ar: { open: 'فتح ModemDeck', conn: 'توصيل الإنترنت الخلوي', disc: 'فصل الإنترنت الخلوي', diag: 'تصدير التشخيص', ref: 'تحديث الحالة' },
+                    tr: { open: "ModemDeck'i Aç", conn: 'Mobil Genişbandı Bağla', disc: 'Bağlantıyı Kes', diag: 'Tanılama Dışa Aktar', ref: 'Durumu Yenile' },
+                    de: { open: 'ModemDeck öffnen', conn: 'Mobilfunk verbinden', disc: 'Mobilfunk trennen', diag: 'Diagnose exportieren', ref: 'Status aktualisieren' },
+                    fr: { open: 'Ouvrir ModemDeck', conn: 'Connecter haut débit mobile', disc: 'Déconnecter', diag: 'Exporter diagnostic', ref: 'Actualiser' },
+                    es: { open: 'Abrir ModemDeck', conn: 'Conectar banda ancha móvil', disc: 'Desconectar', diag: 'Exportar diagnóstico', ref: 'Actualizar estado' },
+                    ru: { open: 'Открыть ModemDeck', conn: 'Подключить мобильную сеть', disc: 'Отключить сеть', diag: 'Экспорт диагностики', ref: 'Обновить статус' },
+                };
+                const translation = map[lang];
+                if (!translation)
+                    return;
+                const items = this.menu._getMenuItems();
+                for (const item of items) {
+                    if (!item.label)
+                        continue;
+                    const text = item.label.text;
+                    if (text === 'Open ModemDeck') item.label.text = translation.open;
+                    else if (text === 'Connect Mobile Broadband') item.label.text = translation.conn;
+                    else if (text === 'Disconnect Mobile Broadband') item.label.text = translation.disc;
+                    else if (text === 'Export Diagnostics') item.label.text = translation.diag;
+                    else if (text === 'Refresh status') item.label.text = translation.ref;
+                }
+            } catch (error) {
+                if (error instanceof GLib.Error)
+                    return;
+                logError(error, 'ModemDeck: could not load language settings');
             }
-        } catch (_e) {}
+        });
     }
 
     _reload() {
-        try {
-            const [ok, bytes] = this._file.load_contents(null);
-            if (!ok)
+        const generation = ++this._loadGeneration;
+        this._file.load_contents_async(this._cancellable, (file, result) => {
+            if (this._cancellable.is_cancelled())
                 return;
-            const data = JSON.parse(new TextDecoder().decode(bytes));
-            const network = data.network || '—';
-            const signal = Number(data.signal_percent || 0);
-            const band = data.band ? ` • ${data.band}` : '';
-            const ca = data.carrier_aggregation ? ' • CA' : '';
-            this._label.text = `${network}${ca}`;
-            this._icon.icon_name = this._signalIcon(signal);
-            this._statusItem.label.text = `${data.operator || 'No operator'} • ${network}${band}${ca} • ${signal}%`;
-            const rsrp = data.rsrp != null ? `${data.rsrp} dBm` : '—';
-            const rsrq = data.rsrq != null ? `${data.rsrq} dB` : '—';
-            const sinr = data.sinr != null ? `${data.sinr} dB` : '—';
-            this._rfItem.label.text = `RSRP ${rsrp} • RSRQ ${rsrq} • SINR ${sinr}`;
-            const rxKbps = Math.round(Number(data.rx_rate_bps || 0) / 1024);
-            const txKbps = Math.round(Number(data.tx_rate_bps || 0) / 1024);
-            const usageMb = Math.round(Number(data.data_usage_bytes || 0) / (1024 * 1024));
-            this._trafficItem.label.text = `↓${rxKbps} ↑${txKbps} KB/s • Used: ${usageMb} MB • ${data.internet_health || 'Unknown'}`;
-            this._smsItem.label.text = `Unread SMS: ${Number(data.unread_sms || 0)} • Lock: ${data.lock_mode || 'Auto'}`;
-        } catch (_error) {
-            this._label.text = '—';
-            this._icon.icon_name = 'network-cellular-signal-none-symbolic';
-            this._statusItem.label.text = 'ModemDeck monitor is not running';
-            this._rfItem.label.text = 'RF: —';
-            this._trafficItem.label.text = 'Traffic: —';
-            this._smsItem.label.text = 'Unread SMS: 0';
-        }
+            try {
+                const [ok, bytes] = file.load_contents_finish(result);
+                if (!ok || generation !== this._loadGeneration)
+                    return;
+                const data = JSON.parse(new TextDecoder().decode(bytes));
+                const network = data.network || '—';
+                const signal = Number(data.signal_percent || 0);
+                const band = data.band ? ` • ${data.band}` : '';
+                const ca = data.carrier_aggregation ? ' • CA' : '';
+                this._label.text = `${network}${ca}`;
+                this._icon.icon_name = this._signalIcon(signal);
+                this._statusItem.label.text = `${data.operator || 'No operator'} • ${network}${band}${ca} • ${signal}%`;
+                const rsrp = data.rsrp != null ? `${data.rsrp} dBm` : '—';
+                const rsrq = data.rsrq != null ? `${data.rsrq} dB` : '—';
+                const sinr = data.sinr != null ? `${data.sinr} dB` : '—';
+                this._rfItem.label.text = `RSRP ${rsrp} • RSRQ ${rsrq} • SINR ${sinr}`;
+                const rxKbps = Math.round(Number(data.rx_rate_bps || 0) / 1024);
+                const txKbps = Math.round(Number(data.tx_rate_bps || 0) / 1024);
+                const usageMb = Math.round(Number(data.data_usage_bytes || 0) / (1024 * 1024));
+                this._trafficItem.label.text = `↓${rxKbps} ↑${txKbps} KB/s • Used: ${usageMb} MB • ${data.internet_health || 'Unknown'}`;
+                this._smsItem.label.text = `Unread SMS: ${Number(data.unread_sms || 0)} • Lock: ${data.lock_mode || 'Auto'}`;
+            } catch (error) {
+                if (error instanceof GLib.Error && error.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
+                    return;
+                this._label.text = '—';
+                this._icon.icon_name = 'network-cellular-signal-none-symbolic';
+                this._statusItem.label.text = 'ModemDeck monitor is not running';
+                this._rfItem.label.text = 'RF: —';
+                this._trafficItem.label.text = 'Traffic: —';
+                this._smsItem.label.text = 'Unread SMS: 0';
+            }
+        });
     }
 
     _runCli(args) {
@@ -167,9 +188,13 @@ class ModemDeckIndicator extends PanelMenu.Button {
     }
 
     destroy() {
+        this._cancellable.cancel();
         if (this._monitor) {
+            if (this._monitorChangedId)
+                this._monitor.disconnect(this._monitorChangedId);
             this._monitor.cancel();
             this._monitor = null;
+            this._monitorChangedId = 0;
         }
         super.destroy();
     }

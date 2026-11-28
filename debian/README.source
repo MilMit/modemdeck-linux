@@ -1,0 +1,10 @@
+ModemDeck uses Cargo dependencies vendored into the upstream source archive so
+Launchpad can build the package without network access.
+
+To prepare the vendor directory before generating the upstream source archive,
+run from the repository root:
+
+    cargo vendor --locked vendor
+
+The vendor directory is generated content and is not committed to the upstream
+Git repository. Include it in the modemdeck_<version>.orig.tar.xz archive.

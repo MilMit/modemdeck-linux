@@ -1,11 +1,18 @@
 name: modemdeck
 base: core24
 version: '2.0.0'
+title: ModemDeck
 summary: Cross-platform cellular modem manager & analyzer by MilMit
 description: |
   ModemDeck is a modern Rust + Slint cellular modem manager for Linux with live
   signal telemetry, safe band controls, global operator & Auto APN database,
   SMS/USSD/voice controls, System Tray, Modem Doctor, and multi-vendor diagnostics.
+license: GPL-3.0-or-later
+icon: assets/icons/net.milmit.ModemDeck.svg
+website: https://github.com/MilMit/modemdeck-linux
+source-code: https://github.com/MilMit/modemdeck-linux
+issues: https://github.com/MilMit/modemdeck-linux/issues
+contact: https://github.com/MilMit/modemdeck-linux/issues
 grade: stable
 confinement: strict
 

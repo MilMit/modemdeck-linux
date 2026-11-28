@@ -1,0 +1,21 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: ModemDeck
+Source: https://github.com/MilMit/modemdeck-linux
+
+Files: *
+Copyright: 2026 MilMit
+License: GPL-3+
+ This program is free software: you can redistribute it and/or modify it
+ under the terms of the GNU General Public License as published by the Free
+ Software Foundation, either version 3 of the License, or (at your option)
+ any later version.
+ .
+ On Debian systems, the complete text of GPL version 3 can be found in
+ /usr/share/common-licenses/GPL-3.
+
+Files: vendor/*
+Copyright: The respective upstream crate authors; see each crate's Cargo.toml
+License: crate-specific
+ Each vendored crate retains its upstream license metadata and license files
+ in its source directory. License files are installed under
+ /usr/share/doc/modemdeck/cargo-licenses/ in the binary package.

@@ -2,6 +2,7 @@
   "uuid": "modemdeck@milmit.net",
   "name": "ModemDeck by MilMit",
   "description": "Low-overhead cellular network indicator for ModemDeck by MilMit • milmit.net",
-  "version": 1,
+  "url": "https://github.com/MilMit/modemdeck-linux",
+  "version": 4,
   "shell-version": ["45", "46", "47", "48", "49", "50"]
 }

@@ -1,0 +1,22 @@
+Source: modemdeck
+Section: net
+Priority: optional
+Maintainer: MilMit <milmit.net@gmail.com>
+Build-Depends: debhelper-compat (= 13), cargo-1.97, rustc-1.97,
+ pkg-config, libfontconfig1-dev, libudev-dev, libxkbcommon-dev
+Standards-Version: 4.7.2
+Rules-Requires-Root: no
+Homepage: https://milmit.net
+Vcs-Browser: https://github.com/MilMit/modemdeck-linux
+Vcs-Git: https://github.com/MilMit/modemdeck-linux.git
+
+Package: modemdeck
+Architecture: any
+Depends: ${shlibs:Depends}, ${misc:Depends}, modemmanager, network-manager
+Recommends: pkexec
+Description: graphical cellular modem manager for Linux
+ ModemDeck provides a Linux desktop interface for inspecting and managing
+ cellular modems through ModemManager and NetworkManager. Features include
+ signal telemetry, supported-band controls, APN and SIM management, traffic
+ history, diagnostics, and optional desktop indicators. Availability depends
+ on the modem, firmware, desktop session, and system services.

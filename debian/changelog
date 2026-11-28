@@ -1,0 +1,6 @@
+modemdeck (2.0.0-1~stonking1) stonking; urgency=medium
+
+  * Initial Ubuntu PPA source package for ModemDeck 2.0.0.
+  * Target Ubuntu 26.10 (Stonking Stingray), whose archive provides Rust 1.97.
+
+ -- MilMit <milmit.net@gmail.com>  Sat, 28 Nov 2026 12:12:11 +0330
